@@ -2,13 +2,13 @@
   "version": "0.0.1",
   "configurations": [
     {
-      "name": "demo-inventory-software",
+      "name": "abs-inventory-connected",
       "runtimeExecutable": "npm",
       "runtimeArgs": [
         "run",
         "dev"
       ],
-      "port": 3000
+      "port": 3055
     }
   ]
 }

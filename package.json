@@ -1,11 +1,11 @@
 {
-  "name": "demo-inventory-software",
+  "name": "abs-inventory-connected",
   "version": "0.1.0",
   "private": true,
   "scripts": {
-    "dev": "next dev",
+    "dev": "next dev -p 3055",
     "build": "next build",
-    "start": "next start",
+    "start": "next start -p 3055",
     "lint": "eslint",
     "postinstall": "prisma generate",
     "db:push": "prisma db push",
