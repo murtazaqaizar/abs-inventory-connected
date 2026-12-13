@@ -3,6 +3,7 @@
 export { auth as proxy } from "@/auth";
 
 export const config = {
-  // Run on everything except Next internals, the auth API, and static assets.
-  matcher: ["/((?!api/auth|_next/static|_next/image|favicon.ico).*)"],
+  // Run on everything except Next internals, the auth API, the storefront API
+  // (it checks its own key, see src/lib/storefront.ts) and static assets.
+  matcher: ["/((?!api/auth|api/storefront|_next/static|_next/image|favicon.ico).*)"],
 };
