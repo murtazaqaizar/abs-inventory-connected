@@ -246,14 +246,19 @@ async function main() {
 
   // --- Reviews: approved ones show on the website, one waits for moderation -----
   const reviews = [
-    ["PRD-0381", "Kashif R.", 5, "Took off truck lug nuts easily", "Bought for the workshop. Strong, and the battery lasts a full day of tyre work.", "ABS-2026-1004", "APPROVED"],
-    ["PRD-0234", "Ayesha K.", 4, "Light and handy", "Good for home jobs and furniture. Would like a second battery in the box.", null, "APPROVED"],
-    ["PRD-0007", "Imran S.", 5, "Smooth speed control", "Variable speed helps a lot on thin sheet. Delivered in two days.", null, "APPROVED"],
-    ["PRD-0320", "Farhan M.", 4, "Strong pressure", "Cleans the car porch fast. Hose could be longer.", "ABS-2026-1003", "PENDING"],
+    ["PRD-0381", "Kashif R.", "Karachi", 5, "Took off truck lug nuts easily", "Bought for the workshop. Strong, and the battery lasts a full day of tyre work.", "ABS-2026-1004", "APPROVED"],
+    ["PRD-0234", "Ayesha K.", "Lahore", 4, "Light and handy", "Good for home jobs and furniture. Would like a second battery in the box.", null, "APPROVED"],
+    ["PRD-0007", "Imran S.", "Karachi", 5, "Smooth speed control", "Variable speed helps a lot on thin sheet. Delivered in two days.", null, "APPROVED"],
+    ["PRD-0320", "Farhan M.", "Hyderabad", 4, "Strong pressure", "Cleans the car porch fast. Hose could be longer.", "ABS-2026-1003", "PENDING"],
   ] as const;
-  for (const [code, author, rating, title, body, orderRef, status] of reviews) {
+  for (const [code, author, city, rating, title, body, orderRef, status] of reviews) {
+    const productId = productIdByCode.get(code)!;
+    // Verified only when that order really has this product, same rule as the website.
+    const verified = orderRef
+      ? (await prisma.onlineOrderItem.count({ where: { productId, order: { ref: orderRef } } })) > 0
+      : false;
     await prisma.productReview.create({
-      data: { productId: productIdByCode.get(code)!, author, rating, title, body, orderRef, status },
+      data: { productId, author, city, rating, title, body, orderRef, verified, status },
     });
   }
 

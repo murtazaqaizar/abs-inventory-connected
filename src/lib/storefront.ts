@@ -257,4 +257,64 @@ export async function lookupOnlineOrder(ref: unknown, phone: unknown) {
   return toStorefrontOrder(order);
 }
 
+// ---------------------------------------------------------------------------
+// Reviews. New ones wait in Website reviews until staff publish them.
+// ---------------------------------------------------------------------------
+
+export type StorefrontReview = {
+  id: string;
+  author: string;
+  city: string;
+  rating: number;
+  title: string;
+  body: string;
+  verified: boolean;
+  createdAt: string;
+};
+
+/** Published reviews of one product that is on the website. */
+export async function listApprovedReviews(code: unknown): Promise<StorefrontReview[]> {
+  const c = str(code, 40);
+  if (!c) return [];
+  const rows = await prisma.productReview.findMany({
+    where: { status: "APPROVED", product: { code: c, isOnline: true } },
+    orderBy: { createdAt: "desc" },
+    take: 50,
+  });
+  return rows.map((r) => ({
+    id: r.id,
+    author: r.author,
+    city: r.city,
+    rating: r.rating,
+    title: r.title,
+    body: r.body,
+    verified: r.verified,
+    createdAt: r.createdAt.toISOString(),
+  }));
+}
+
+/** Saves a review as PENDING. Verified when the order number is a real order that includes this product. */
+export async function submitStorefrontReview(raw: unknown): Promise<void> {
+  const b = (raw ?? {}) as Record<string, unknown>;
+  const code = str(b.productCode, 40);
+  const author = str(b.author, 60);
+  const city = str(b.city, 40);
+  const title = str(b.title, 100);
+  const body = str(b.body, 1500);
+  const rating = Math.round(Number(b.rating));
+  const orderRef = str(b.orderRef, 20).toUpperCase() || null;
+  if (author.length < 2 || title.length < 3 || body.length < 10) {
+    throw new OrderInputError("Please add your name, a headline and a few words about the product.");
+  }
+  if (!(rating >= 1 && rating <= 5)) throw new OrderInputError("Choose a rating from 1 to 5 stars.");
+  const product = await prisma.product.findFirst({ where: { code, isOnline: true, active: true }, select: { id: true } });
+  if (!product) throw new OrderInputError("That product is no longer on the website.");
+  const verified = orderRef
+    ? (await prisma.onlineOrderItem.count({
+        where: { productId: product.id, order: { ref: orderRef, status: { not: "CANCELLED" } } },
+      })) > 0
+    : false;
+  await prisma.productReview.create({ data: { productId: product.id, author, city, rating, title, body, orderRef, verified } });
+}
+
 export type { OnlineOrderStatus };

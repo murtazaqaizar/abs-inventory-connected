@@ -1090,10 +1090,12 @@ model ProductReview {
   productId String
   product   Product      @relation(fields: [productId], references: [id])
   author    String
+  city      String       @default("")
   rating    Int // 1-5
   title     String
   body      String
   orderRef  String? // an OnlineOrder ref, used to mark Verified buyer
+  verified  Boolean      @default(false) // orderRef is a real order that includes this product
   status    ReviewStatus @default(PENDING)
   createdAt DateTime     @default(now())
   updatedAt DateTime     @updatedAt

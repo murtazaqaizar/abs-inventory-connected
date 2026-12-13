@@ -22,6 +22,7 @@ export const PERMISSIONS = [
   { key: "returns", label: "Returns", group: "Sell" },
   { key: "purchaseOrders", label: "Purchase Orders", group: "Sell" },
   { key: "onlineOrders", label: "Online orders", group: "Sell", hint: "Website orders: confirm, update and turn into quotations" },
+  { key: "onlineReviews", label: "Website reviews", group: "Sell", hint: "Read customer reviews and choose which appear on the website" },
   { key: "products", label: "Products / Stock", group: "Stock", hint: "See the product list and stock levels" },
   { key: "productEdit", label: "Add and edit products", group: "Stock", hint: "New products, and changes to their details" },
   { key: "productStock", label: "Change stock", group: "Stock", hint: "Returns in, samples out, adjustments and opening stock" },
@@ -103,7 +104,8 @@ export const NEEDS: Partial<Record<Permission, Permission>> = {
  * permissions arrived: exactly the pages staff could open before (migration
  * 21_staff_permissions writes the same list; 29_billing_permissions and
  * 30_page_permissions add the switches inside each page, for whoever could
- * already do that job). Keep them in step.
+ * already do that job; 33_review_details gives onlineReviews to whoever has
+ * onlineOrders). Keep them in step.
  */
 export const DEFAULT_STAFF_PERMISSIONS: Permission[] = [
   "billing",
@@ -113,6 +115,7 @@ export const DEFAULT_STAFF_PERMISSIONS: Permission[] = [
   "returns",
   "purchaseOrders",
   "onlineOrders",
+  "onlineReviews",
   "products",
   "productEdit",
   "productStock",
