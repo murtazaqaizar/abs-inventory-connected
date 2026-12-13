@@ -58,8 +58,8 @@ model AuditLog {
 // ---------------------------------------------------------------------------
 
 model Product {
-  id              String   @id @default(cuid())
-  code            String   @unique // auto-generated (feature 2)
+  id              String    @id @default(cuid())
+  code            String    @unique // auto-generated (feature 2)
   name            String
   size            String? // e.g. 4-inch (feature 1)
   variant         String? // brand/thickness etc. (feature 1)
@@ -75,12 +75,27 @@ model Product {
   specification   String? // "670W, 4 inch, 11000 rpm"
   // Quantities are stored in THOUSANDTHS of the product's unit (like paisa for money),
   // so 2.5 m = 2500 and no float drift creeps in. See src/lib/qty.ts.
-  minStockMilli   Int      @default(0) // low-stock threshold (feature 5)
+  minStockMilli   Int       @default(0) // low-stock threshold (feature 5)
   // latest-cost method (feature 9): most recent landed cost per ONE unit, in paisa
-  latestCostPaisa Int      @default(0)
-  active          Boolean  @default(true)
-  createdAt       DateTime @default(now())
-  updatedAt       DateTime @updatedAt
+  latestCostPaisa Int       @default(0)
+  active          Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  // --- Online store (connected storefront, 2026-12-13) -----------------------
+  // Public selling layer. Never touches latestCostPaisa, which stays private.
+  isOnline            Boolean           @default(false) // listed on the website
+  isQuoteOnly         Boolean           @default(false) // website shows "Request a quote" instead of a price
+  retailPricePaisa    Int? // website price; null = price on request
+  compareAtPricePaisa Int? // optional "was" price for a sale badge
+  storefrontSlug      String?           @unique
+  storefrontDept      String? // one of the website's 9 department slugs
+  storefrontSummary   String?
+  storefrontSpecs     String[]          @default([])
+  storefrontImages    String[]          @default([]) // image URLs, first is the main photo
+  storefrontFeatured  Boolean           @default(false)
+  onlineOrderItems    OnlineOrderItem[]
+  reviews             ProductReview[]
 
   movements       StockMovement[]
   invoiceItems    InvoiceItem[]
@@ -95,7 +110,7 @@ model Product {
   // Which bulk import created this product, so that import can be undone. Null for
   // products added by hand (and those imported before undo existed).
   importId        String?
-  productImport   ProductImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
+  productImport   ProductImport?         @relation(fields: [importId], references: [id], onDelete: SetNull)
 
   @@index([name])
   @@index([categoryId])
@@ -235,8 +250,8 @@ model Location {
   invoiceItems    InvoiceItem[]
   purchaseItems   PurchaseItem[]
   creditNoteItems CreditNoteItem[]
-  transfersOut    StockTransfer[] @relation("TransferFrom")
-  transfersIn     StockTransfer[] @relation("TransferTo")
+  transfersOut    StockTransfer[]  @relation("TransferFrom")
+  transfersIn     StockTransfer[]  @relation("TransferTo")
 }
 
 // Moving stock between locations (client C). Each product line becomes TWO
@@ -259,31 +274,31 @@ model StockTransfer {
 }
 
 model StockMovement {
-  id            String       @id @default(cuid())
+  id            String         @id @default(cuid())
   productId     String
-  product       Product      @relation(fields: [productId], references: [id])
+  product       Product        @relation(fields: [productId], references: [id])
   type          MovementType
   // signed delta in thousandths of the product's unit: positive = into stock, negative = out
   qtyMilli      Int
   colorId       String? // which color variant, when the product has colors
-  color         Color?  @relation(fields: [colorId], references: [id])
+  color         Color?         @relation(fields: [colorId], references: [id])
   // Where (client C). Defaults to Shop, so anything not yet location-aware lands
   // there — exactly where all stock was before locations existed.
-  locationId    String       @default("loc_shop")
-  location      Location     @relation(fields: [locationId], references: [id])
+  locationId    String         @default("loc_shop")
+  location      Location       @relation(fields: [locationId], references: [id])
   // cost per one unit captured at movement time (paisa) — keeps profit honest on samples/returns
-  unitCostPaisa Int          @default(0)
+  unitCostPaisa Int            @default(0)
   reason        String?
   // optional links back to the source document
   invoiceId     String?
-  invoice       Invoice?     @relation(fields: [invoiceId], references: [id])
+  invoice       Invoice?       @relation(fields: [invoiceId], references: [id])
   purchaseId    String?
-  purchase      Purchase?    @relation(fields: [purchaseId], references: [id])
+  purchase      Purchase?      @relation(fields: [purchaseId], references: [id])
   creditNoteId  String?
-  creditNote    CreditNote?  @relation(fields: [creditNoteId], references: [id])
+  creditNote    CreditNote?    @relation(fields: [creditNoteId], references: [id])
   transferId    String?
   transfer      StockTransfer? @relation(fields: [transferId], references: [id])
-  createdAt     DateTime     @default(now())
+  createdAt     DateTime       @default(now())
 
   @@index([productId])
   @@index([productId, colorId])
@@ -313,30 +328,30 @@ model Supplier {
 }
 
 model Purchase {
-  id             String    @id @default(cuid())
+  id             String         @id @default(cuid())
   // Human purchase no. ("Purchase #14") — the id is unreadable, and supplier +
   // date alone can't tell two purchases apart. Same idea as Invoice.number.
-  number         Int       @unique @default(autoincrement())
+  number         Int            @unique @default(autoincrement())
   supplierId     String?
-  supplier       Supplier? @relation(fields: [supplierId], references: [id])
-  date           DateTime  @default(now())
-  isImport       Boolean   @default(false) // true = landed-cost applies (feature 8)
-  onCredit       Boolean   @default(false) // true = posts to supplier payable (feature 10)
+  supplier       Supplier?      @relation(fields: [supplierId], references: [id])
+  date           DateTime       @default(now())
+  isImport       Boolean        @default(false) // true = landed-cost applies (feature 8)
+  onCredit       Boolean        @default(false) // true = posts to supplier payable (feature 10)
   // Paid on the spot from Cash in Hand or the Bank (client request 2026-12-08):
   // takes the goods value + landed extras out of that account. Null with
   // onCredit false = an old purchase from before money was tracked here.
   paidFrom       AccountKind?
   // landed-cost extras for imports (paisa), spread across items (feature 8)
-  freightPaisa   Int       @default(0)
-  dutyPaisa      Int       @default(0)
-  clearingPaisa  Int       @default(0)
-  transportPaisa Int       @default(0)
+  freightPaisa   Int            @default(0)
+  dutyPaisa      Int            @default(0)
+  clearingPaisa  Int            @default(0)
+  transportPaisa Int            @default(0)
   notes          String?
   // Bought for an outside sale (client request 2026-12-10): the purchase is
   // recorded (supplier payable, cash/bank) but writes no stock and leaves the
   // average cost alone. Its lines still name products, for the record.
-  noStock        Boolean   @default(false)
-  createdAt      DateTime  @default(now())
+  noStock        Boolean        @default(false)
+  createdAt      DateTime       @default(now())
   // A wrong purchase is VOIDED, not deleted (accounting P1): the record stays and
   // reversing stock and supplier-ledger entries cancel its effect.
   status         PurchaseStatus @default(ACTIVE)
@@ -366,7 +381,7 @@ model PurchaseItem {
   product               Product  @relation(fields: [productId], references: [id])
   qtyMilli              Int // quantity received, in thousandths of the product's unit
   colorId               String? // which color variant, when the product has colors
-  color                 Color?  @relation(fields: [colorId], references: [id])
+  color                 Color?   @relation(fields: [colorId], references: [id])
   locationId            String   @default("loc_shop") // where it was received (client C)
   location              Location @relation(fields: [locationId], references: [id])
   supplierUnitCostPaisa Int // supplier price per one unit before landed extras
@@ -381,18 +396,18 @@ enum LedgerDirection {
 }
 
 model SupplierLedgerEntry {
-  id          String          @id @default(cuid())
+  id          String                      @id @default(cuid())
   supplierId  String
-  supplier    Supplier        @relation(fields: [supplierId], references: [id])
+  supplier    Supplier                    @relation(fields: [supplierId], references: [id])
   direction   LedgerDirection
   amountPaisa Int
   note        String?
-  date        DateTime        @default(now())
+  date        DateTime                    @default(now())
   // Set on CHARGE rows raised by a credit purchase, so editing or deleting that
   // purchase can find and reverse its payable exactly (no note-string matching).
   // Legacy rows created before this column are matched on the note as a fallback.
   purchaseId  String?
-  purchase    Purchase?       @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  purchase    Purchase?                   @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   // PAYMENT rows (client request 2026-12-08): paid from Cash in Hand or the
   // Bank. Null on payments made before this = cash (they always took cash).
   method      AccountKind?
@@ -480,35 +495,35 @@ enum InvoiceStatus {
 }
 
 model Invoice {
-  id          String        @id @default(cuid())
-  number      Int           @unique @default(autoincrement()) // human invoice no.
-  customerId  String
-  customer    Customer      @relation(fields: [customerId], references: [id])
-  date        DateTime      @default(now())
+  id            String        @id @default(cuid())
+  number        Int           @unique @default(autoincrement()) // human invoice no.
+  customerId    String
+  customer      Customer      @relation(fields: [customerId], references: [id])
+  date          DateTime      @default(now())
   // `method` is the PRIMARY method shown on the bill. Actual amounts received live in
   // `payments` so a bill can be split (improvement 6). UDHAAR = nothing received now.
-  method      PaymentMethod @default(CASH)
-  status      InvoiceStatus @default(ACTIVE)
-  voidedAt    DateTime?
-  voidedById  String?
-  voidReason  String?
-  notes       String?
+  method        PaymentMethod @default(CASH)
+  status        InvoiceStatus @default(ACTIVE)
+  voidedAt      DateTime?
+  voidedById    String?
+  voidReason    String?
+  notes         String?
   // An old paper bill typed in after the fact (client request 2026-12-05). The
   // goods left before this system tracked stock, so an old bill never writes
   // stock movements: not when saved, edited or voided. Whether its money counts
   // is the status: ACTIVE counts in balances and reports, RECORD does not.
-  isOld       Boolean       @default(false)
-  oldBillNo   String? // the number on the old paper bill, for finding it later
+  isOld         Boolean       @default(false)
+  oldBillNo     String? // the number on the old paper bill, for finding it later
   // Whole-bill discount (client request 2026-12-12). Bps = hundredths of a
   // percent, kept for printing; Paisa = ROUND(lines total × Bps / 10000), worked
   // out when the bill is saved. Every total the customer owes is lines − this.
-  discountBps   Int @default(0)
-  discountPaisa Int @default(0)
+  discountBps   Int           @default(0)
+  discountPaisa Int           @default(0)
   // Which Excel import of old bills made this bill, so that import can be undone.
-  importId    String?
-  billImport  BillImport? @relation(fields: [importId], references: [id], onDelete: SetNull)
-  createdById String?
-  createdAt   DateTime      @default(now())
+  importId      String?
+  billImport    BillImport?   @relation(fields: [importId], references: [id], onDelete: SetNull)
+  createdById   String?
+  createdAt     DateTime      @default(now())
 
   items       InvoiceItem[]
   movements   StockMovement[]
@@ -551,7 +566,7 @@ model InvoiceItem {
   description   String? // custom line's item name (null for stock lines — use product.name)
   unit          String   @default("pcs") // unit's short label at sale time, for printing
   colorId       String? // which color variant, when the product has colors
-  color         Color?  @relation(fields: [colorId], references: [id])
+  color         Color?   @relation(fields: [colorId], references: [id])
   locationId    String   @default("loc_shop") // where the stock came out of (client C); unused on custom lines
   location      Location @relation(fields: [locationId], references: [id])
   qtyMilli      Int // thousandths of the unit
@@ -606,9 +621,9 @@ model CreditNoteItem {
   description   String?
   unit          String     @default("pcs") // unit's short label at return time
   colorId       String? // which color variant, when the product has colors
-  color         Color?  @relation(fields: [colorId], references: [id])
-  locationId    String   @default("loc_shop") // where returned goods go back in (client C)
-  location      Location @relation(fields: [locationId], references: [id])
+  color         Color?     @relation(fields: [colorId], references: [id])
+  locationId    String     @default("loc_shop") // where returned goods go back in (client C)
+  location      Location   @relation(fields: [locationId], references: [id])
   qtyMilli      Int // thousandths of the unit
   ratePaisa     Int // credited per unit
   unitCostPaisa Int        @default(0) // cost restored to stock
@@ -622,15 +637,15 @@ model CreditNoteItem {
 // ---------------------------------------------------------------------------
 
 model Payment {
-  id          String        @id @default(cuid())
-  customerId  String
-  customer    Customer      @relation(fields: [customerId], references: [id])
-  amountPaisa Int // lump-sum against balance (feature 21)
-  method      PaymentMethod @default(CASH)
-  chequeId    String?       @unique
-  cheque      Cheque?       @relation(fields: [chequeId], references: [id])
-  note        String?
-  date        DateTime      @default(now())
+  id           String        @id @default(cuid())
+  customerId   String
+  customer     Customer      @relation(fields: [customerId], references: [id])
+  amountPaisa  Int // lump-sum against balance (feature 21)
+  method       PaymentMethod @default(CASH)
+  chequeId     String?       @unique
+  cheque       Cheque?       @relation(fields: [chequeId], references: [id])
+  note         String?
+  date         DateTime      @default(now())
   // A payment entered by mistake is REVERSED, never deleted (accounting P1): the
   // row stays on the statement with a reversing line dated reversedAt, and it no
   // longer counts toward what the customer has paid.
@@ -724,24 +739,24 @@ enum MoneyMovementType {
 }
 
 model MoneyMovement {
-  id          String            @id @default(cuid())
-  accountId   String
-  account     MoneyAccount      @relation(fields: [accountId], references: [id])
-  type        MoneyMovementType
+  id              String               @id @default(cuid())
+  accountId       String
+  account         MoneyAccount         @relation(fields: [accountId], references: [id])
+  type            MoneyMovementType
   // signed: positive = money in, negative = money out
-  amountPaisa Int
-  note        String?
-  date        DateTime          @default(now())
+  amountPaisa     Int
+  note            String?
+  date            DateTime             @default(now())
   // Set on PURCHASE_PAYMENT rows, so editing or deleting the purchase reverses them.
-  purchaseId  String?
-  purchase    Purchase?         @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
+  purchaseId      String?
+  purchase        Purchase?            @relation(fields: [purchaseId], references: [id], onDelete: Cascade)
   // Set on SUPPLIER_PAYMENT rows, so changing the payment changes the money too.
   supplierEntryId String?
   supplierEntry   SupplierLedgerEntry? @relation(fields: [supplierEntryId], references: [id], onDelete: Cascade)
   // Set on EXPENSE rows (the payment and, when voided, its reversal), so the
   // expense and the cash or bank movement stay tied together.
-  expenseId   String?
-  expense     Expense?          @relation(fields: [expenseId], references: [id], onDelete: SetNull)
+  expenseId       String?
+  expense         Expense?             @relation(fields: [expenseId], references: [id], onDelete: SetNull)
 
   @@index([accountId])
   @@index([type])
@@ -755,12 +770,12 @@ model MoneyMovement {
 // ---------------------------------------------------------------------------
 
 model Expense {
-  id          String   @id @default(cuid())
+  id          String        @id @default(cuid())
   category    String // electricity, water, labour, transport, salaries, ...
   amountPaisa Int
   note        String?
-  date        DateTime @default(now())
-  createdAt   DateTime @default(now())
+  date        DateTime      @default(now())
+  createdAt   DateTime      @default(now())
   // Which account paid it: Cash or Bank. Empty on expenses entered before this
   // was asked; those were always taken from Cash.
   paidFromId  String?
@@ -862,25 +877,26 @@ enum QuotationStatus {
 }
 
 model Quotation {
-  id          String          @id @default(cuid())
-  number      Int             @unique @default(autoincrement())
-  customerId  String
-  customer    Customer        @relation(fields: [customerId], references: [id])
-  date        DateTime        @default(now())
-  status      QuotationStatus @default(OPEN)
-  notes       String?
-  createdById String?
-  invoiceId   String?         @unique
-  invoice     Invoice?        @relation(fields: [invoiceId], references: [id])
-  closedAt    DateTime? // when it was accepted or rejected
+  id            String          @id @default(cuid())
+  number        Int             @unique @default(autoincrement())
+  customerId    String
+  customer      Customer        @relation(fields: [customerId], references: [id])
+  date          DateTime        @default(now())
+  status        QuotationStatus @default(OPEN)
+  notes         String?
+  createdById   String?
+  invoiceId     String?         @unique
+  invoice       Invoice?        @relation(fields: [invoiceId], references: [id])
+  closedAt      DateTime? // when it was accepted or rejected
   // Same as the bill's; carried onto the bill when the quotation is accepted.
-  discountBps   Int @default(0)
-  discountPaisa Int @default(0)
-  createdAt   DateTime        @default(now())
-  updatedAt   DateTime        @updatedAt
+  discountBps   Int             @default(0)
+  discountPaisa Int             @default(0)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
 
-  items    QuotationItem[]
-  payments QuotationPayment[]
+  items       QuotationItem[]
+  payments    QuotationPayment[]
+  onlineOrder OnlineOrder?
 
   @@index([customerId])
   @@index([status, date])
@@ -980,4 +996,107 @@ model PurchaseOrderItem {
   color           Color?        @relation(fields: [colorId], references: [id], onDelete: SetNull)
 
   @@index([purchaseOrderId])
+}
+
+// ---------------------------------------------------------------------------
+// Online store: orders and reviews from the connected website (2026-12-13).
+// An online order is a request. Staff confirm it on WhatsApp, then turn it into a
+// Quotation (and from there a bill), so stock only moves when a real bill is made.
+// ---------------------------------------------------------------------------
+
+enum OnlineOrderStatus {
+  PENDING
+  CONFIRMED
+  READY
+  DISPATCHED
+  COMPLETED
+  CANCELLED
+}
+
+enum OnlineFulfilment {
+  DELIVERY
+  PICKUP
+}
+
+enum OnlinePayment {
+  COD
+  BANK
+  PAY_AT_PICKUP
+}
+
+model OnlineOrder {
+  id            String            @id @default(cuid())
+  ref           String            @unique // ABS-2026-1234
+  status        OnlineOrderStatus @default(PENDING)
+  fulfilment    OnlineFulfilment
+  payment       OnlinePayment
+  customerName  String
+  customerPhone String // normalised 03XXXXXXXXX
+  city          String
+  address       String
+  note          String            @default("")
+  subtotalPaisa Int
+  shippingPaisa Int
+  totalPaisa    Int
+  // When staff convert it: the quotation it became (and through it, the bill).
+  quotationId   String?           @unique
+  quotation     Quotation?        @relation(fields: [quotationId], references: [id])
+  staffNote     String?
+  createdAt     DateTime          @default(now())
+  updatedAt     DateTime          @updatedAt
+
+  items   OnlineOrderItem[]
+  history OnlineOrderEvent[]
+
+  @@index([status, createdAt])
+  @@index([customerPhone])
+}
+
+model OnlineOrderItem {
+  id             String      @id @default(cuid())
+  orderId        String
+  order          OnlineOrder @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId      String
+  product        Product     @relation(fields: [productId], references: [id])
+  // Snapshot at order time, so later price or name edits do not rewrite the order.
+  name           String
+  code           String
+  qty            Int
+  unitPricePaisa Int
+
+  @@index([orderId])
+  @@index([productId])
+}
+
+model OnlineOrderEvent {
+  id        String            @id @default(cuid())
+  orderId   String
+  order     OnlineOrder       @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  status    OnlineOrderStatus
+  byUserId  String? // null = the customer placed it
+  createdAt DateTime          @default(now())
+
+  @@index([orderId])
+}
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+model ProductReview {
+  id        String       @id @default(cuid())
+  productId String
+  product   Product      @relation(fields: [productId], references: [id])
+  author    String
+  rating    Int // 1-5
+  title     String
+  body      String
+  orderRef  String? // an OnlineOrder ref, used to mark Verified buyer
+  status    ReviewStatus @default(PENDING)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@index([productId, status])
 }

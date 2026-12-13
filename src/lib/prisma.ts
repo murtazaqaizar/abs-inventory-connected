@@ -20,9 +20,14 @@ function createClient() {
   // about — [YOUR-PASSWORD] left in place, an unencoded @ or a space in the
   // password — parses cleanly and fails later at connection time instead.
   let isLocal = false;
+  // This clone shares one Supabase project with the standalone storefront; each app
+  // lives in its own Postgres schema, named by `?schema=` on DATABASE_URL.
+  let schema: string | undefined;
   if (url) {
     try {
-      isLocal = ["localhost", "127.0.0.1", "::1"].includes(new URL(url).hostname);
+      const parsed = new URL(url);
+      isLocal = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname);
+      schema = parsed.searchParams.get("schema") ?? undefined;
     } catch {
       throw new Error(
         "DATABASE_URL is not a valid connection URL. It must begin with postgresql:// — " +
@@ -34,7 +39,8 @@ function createClient() {
 
   // Supabase presents a cert chain node-postgres treats as self-signed; skip chain
   // verification (connection is still TLS-encrypted). Safe for Supabase's managed CA.
-  const adapter = new PrismaPg({
+  const adapter = new PrismaPg(
+    {
     connectionString: url,
     // Each Vercel instance keeps its own pool. The pg default (10) times a few warm
     // instances blows past Supabase pooler limits (EMAXCONNSESSION), so cap it low and
@@ -42,7 +48,12 @@ function createClient() {
     max: process.env.NODE_ENV === "production" ? 3 : 10,
     idleTimeoutMillis: 10_000,
     ...(isLocal ? {} : { ssl: { rejectUnauthorized: false } }),
-  });
+    // Raw SQL ($queryRaw in reports, stock, receivables) does not get the adapter's
+    // schema prefix, so the session's search_path must point at the same schema.
+    ...(schema ? { options: `-c search_path=${schema},public` } : {}),
+    },
+    schema ? { schema } : undefined
+  );
   return new PrismaClient({
     adapter,
     log: process.env.NODE_ENV === "development" ? ["error", "warn"] : ["error"],

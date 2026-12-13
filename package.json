@@ -45,7 +45,8 @@
     "verify:money-account-required": "tsx scripts/verify-money-account-required.mts",
     "verify:put-against-bill": "tsx scripts/verify-put-against-bill.mts",
     "db:backup": "tsx scripts/backup-db.mts",
-    "demo:seed": "tsx scripts/seed-demo.mts"
+    "demo:seed": "tsx scripts/seed-demo.mts",
+    "abs:seed": "tsx scripts/seed-abs.mts"
   },
   "dependencies": {
     "@prisma/adapter-pg": "^7.8.0",
