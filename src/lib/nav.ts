@@ -28,6 +28,7 @@ export const NAV_ITEMS: NavItem[] = [
   { href: "/stock-ledger", label: "Stock ledger", section: "Stock", access: "stockLedger" },
   { href: "/transfers", label: "Transfers", section: "Stock", access: "transfers" },
   { href: "/categories", label: "Categories & colors", section: "Stock", access: "categories" },
+  { href: "/website", label: "Website", section: "Stock", access: "website" },
   { href: "/purchases", label: "Purchases", section: "Stock", access: "purchases" },
   { href: "/aging", label: "Who owes me", section: "Money", access: "aging" },
   { href: "/customers", label: "Customer Credit", section: "Money", access: "customers" },

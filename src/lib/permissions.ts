@@ -30,6 +30,7 @@ export const PERMISSIONS = [
   { key: "stockLedger", label: "Stock ledger", group: "Stock", hint: "In / out history by brand, model or product" },
   { key: "transfers", label: "Transfers", group: "Stock" },
   { key: "categories", label: "Categories & colors", group: "Stock" },
+  { key: "website", label: "Website products", group: "Stock", hint: "Put products on the website and set their web price, photos and description" },
   { key: "purchases", label: "Purchases", group: "Stock", hint: "See purchases and their costs" },
   { key: "purchaseAdd", label: "Add purchases", group: "Stock", hint: "New purchases, and receiving a purchase order into stock" },
   { key: "purchaseEdit", label: "Edit purchases", group: "Stock", hint: "Only on the day the purchase was entered" },
